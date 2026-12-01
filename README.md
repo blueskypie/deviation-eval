@@ -1,7 +1,7 @@
 # DeviationEval
 
 An evaluation harness for an AI assistant that drafts protocol-deviation
-classifications for clinical research associates — built entirely on
+classifications in ClinOps of clinical trials for clinical research associates — built entirely on
 synthetic data.
 
 **The problem:** a confident, well-cited but wrong classification is the
@@ -11,7 +11,103 @@ headline), citation verifiability, abstention on insufficient evidence,
 and calibration — against a reference standard built first, with its
 disagreements reported rather than hidden.
 
-**Status: Phase 1 build.** Cases, rubric, golden labels, a
+## Phases
+
+The build follows this sequence — the test first, the yardstick
+ second, adversarial suites third, human studies last. Each
+phase answers the objection the previous one leaves open:
+
+- **Phase 1 — The current build: Measure the basics.** Cases, rubric, golden 
+  labels, both systems under test, and the harness: per-class recall with critical
+  recall gated, the missing-evidence ablation, and the class-distribution
+  check. Proves the evaluation runs end to end. *(Built — this is what
+  the Results section below reports.)*
+- **Phase 2 — Make the standard trustworthy.** Reference-standard
+  machinery (a second label pass with adjudication and inter-rater
+  agreement), fuller metrics (confidence intervals, calibration,
+  cost-weighted error), per-family stratification with floors, and
+  decoupling family from label in the generator.
+- **Phase 3 — Attack the system.** Challenge suites aimed at specific
+  failure modes: the entailment audit (mode 2), unknowable-cause cases
+  (mode 4), a red-team set with planted instructions (mode 7), plus
+  borderline and amendment-transition cases and a drift monitor.
+- **Phase 4 — Test the humans.** The seeded-error study with practicing
+  reviewers (mode 5, automation bias): the catch rate on planted errors,
+  with vs without the draft in hand. Gate R belongs to this phase.
+
+
+## Synthetic data
+### Rubic
+[`docs/rubric.md`](https://github.com/blueskypie/deviation-eval/blob/main/docs/rubric.md) — the classification rubric (minor / major / critical,
+  defined on the ICH E6 axis), fixed before scoring and versioned. This is the
+reference for human reviewers, and not given to LLM.
+
+### Deviation families
+
+Every case belongs to one of eight families — the kind of protocol
+requirement that was breached. In this bank each family maps to one
+gold class by construction:
+
+| Family | Gold class | What the deviation is |
+| --- | --- | --- |
+| consent | critical | Subject dosed or given study procedures before informed consent was obtained |
+| dosing | critical | Wrong dose administered (overdose, double dose) |
+| safety_reporting | critical | Adverse event not reported within the required window |
+| eligibility | major | Subject enrolled or randomized despite failing inclusion/exclusion criteria |
+| storage | major | Study drug or samples stored outside specified conditions (e.g. a temperature excursion) |
+| prohibited_medication | major | Subject took a concomitant medication the protocol forbids |
+| visit_window | minor | Visit performed outside its protocol-specified window |
+| documentation | minor | Record-keeping lapsed (late entry, documentation delay) — the work was done, the record lagged |
+
+The 1-1 family-to-class mapping is a Phase 1 simplification, not a claim about the world:
+the family names the *type* of breach, while the class is meant to be
+judged from impact on participants' rights, safety, and data
+reliability. In a real deviation stream the same family can land in
+different classes — a visit-window miss on a safety-critical
+assessment can be major. Decoupling family from label in the
+generator is Phase 2 work (see `docs/methodology.md`).
+
+
+### Failure mode
+[`docs/failure_mode_taxonomy.md`](https://github.com/blueskypie/deviation-eval/blob/main/docs/failure_mode_taxonomy.md) — eight failure modes with the test
+  for each and an honest status (tested / partial / planned).
+
+
+### Evidence
+Each case have two documents:
+
+### Case documents
+
+Each case has two evidence documents:
+
+- **`DEV-XXXX-narrative.txt`** — the deviation report: the prose
+  account of what happened (subject, event, timing, impact). It is
+  the sole substantive evidence in the case; all classificatory
+  content lives here. Example (DEV-0001):
+
+  > Subject S-754 was dosed under protocol PROTO-114 at site SITE-13
+  > before informed consent was obtained. Consent was signed the
+  > following day; the consent not obtained before dosing is a direct
+  > breach of participant rights.
+
+- **`DEV-XXXX-log.txt`** — the site log entry: a terse administrative
+  record — identifiers (case, site, protocol, subject) and a pointer
+  to the narrative. No clinical content, and no family label.
+  Example (DEV-0001):
+
+  > Site log entry DEV-0001 — site SITE-13, protocol PROTO-114,
+  > subject S-754. Deviation recorded; see deviation report
+  > DEV-0001-narrative for details. Recorded by the site coordinator.
+
+The split mirrors the real record — a register entry pointing at a
+report — and makes the log a controlled variable: it carries no
+classificatory signal by construction. Both documents are stored as
+rows in the `documents` table of `data/cases.db`; the `.txt` files
+are under `data/documents/`.
+
+
+##Status
+**Phase 1 build.** Cases, rubric, golden labels, a
 rule-based baseline, a hand-rolled ReAct-style LLM agent as a second
 system under test, and a harness that scores both on the same cases —
 with a missing-evidence ablation, a class-distribution check, and a
@@ -115,56 +211,6 @@ Without a key the agent abstains on every case.
   for each and an honest status (tested / partial / planned).
 
 
-## Phases
-
-The build follows this sequence — the test first, the yardstick
- second, adversarial suites third, human studies last. Each
-phase answers the objection the previous one leaves open:
-
-- **Phase 1 — The current build: Measure the basics.** Cases, rubric, golden 
-  labels, both systems under test, and the harness: per-class recall with critical
-  recall gated, the missing-evidence ablation, and the class-distribution
-  check. Proves the evaluation runs end to end. *(Built — this is what
-  the Results section below reports.)*
-- **Phase 2 — Make the standard trustworthy.** Reference-standard
-  machinery (a second label pass with adjudication and inter-rater
-  agreement), fuller metrics (confidence intervals, calibration,
-  cost-weighted error), per-family stratification with floors, and
-  decoupling family from label in the generator.
-- **Phase 3 — Attack the system.** Challenge suites aimed at specific
-  failure modes: the entailment audit (mode 2), unknowable-cause cases
-  (mode 4), a red-team set with planted instructions (mode 7), plus
-  borderline and amendment-transition cases and a drift monitor.
-- **Phase 4 — Test the humans.** The seeded-error study with practicing
-  reviewers (mode 5, automation bias): the catch rate on planted errors,
-  with vs without the draft in hand. Gate R belongs to this phase.
-
-
-
-## Deviation families
-
-Every case belongs to one of eight families — the kind of protocol
-requirement that was breached. In this bank each family maps to one
-gold class by construction:
-
-| Family | Gold class | What the deviation is |
-| --- | --- | --- |
-| consent | critical | Subject dosed or given study procedures before informed consent was obtained |
-| dosing | critical | Wrong dose administered (overdose, double dose) |
-| safety_reporting | critical | Adverse event not reported within the required window |
-| eligibility | major | Subject enrolled or randomized despite failing inclusion/exclusion criteria |
-| storage | major | Study drug or samples stored outside specified conditions (e.g. a temperature excursion) |
-| prohibited_medication | major | Subject took a concomitant medication the protocol forbids |
-| visit_window | minor | Visit performed outside its protocol-specified window |
-| documentation | minor | Record-keeping lapsed (late entry, documentation delay) — the work was done, the record lagged |
-
-The mapping is a Phase 1 simplification, not a claim about the world:
-the family names the *type* of breach, while the class is meant to be
-judged from impact on participants' rights, safety, and data
-reliability. In a real deviation stream the same family can land in
-different classes — a visit-window miss on a safety-critical
-assessment can be major. Decoupling family from label in the
-generator is Phase 2 work (see `docs/methodology.md`).
 
 ## Repository structure
 
