@@ -54,7 +54,7 @@ curl https://generativelanguage.googleapis.com/v1beta/openai/chat/completions -H
 ```
 The key is never committed (`.env` is git-ignored).
 
-The agent tries its models **in order** — `gemini-3.8-flash`, then
+If `LLM_MODELS` is not specified, the agent tries its models **in order** — `gemini-3.8-flash`, then
 `gemini-3.6-flash`, then `gemini-3.5-flash-lite`. If a model is busy
 (HTTP 429 or 503, or a read timeout) it is retried up to 4 total tries, waiting 2s, then
 4s, then 8s between tries, before the next model is tried; a model the
@@ -67,20 +67,20 @@ Without a key the agent abstains on every case.
 
 ## How it works
 
-- `data/generate_cases.py` — seeded generator: 54 synthetic cases across
+- [`data/generate_cases.py`](https://github.com/blueskypie/deviation-eval/blob/main/data/generate_cases.py) — seeded generator: 54 synthetic cases across
   8 deviation families (visit window, consent, eligibility, dosing,
   safety reporting, storage, prohibited medication, documentation),
-  written to a SQLite case bank (`data/cases.db`) with evidence documents
+  written to a SQLite case bank `data/cases.db` with evidence documents
   and a content-hashed golden manifest. 48 are templated; 6 are "hard"
   paraphrase cases that describe the same deviations without the
   baseline's trigger words, so the harness actually discriminates.
-- `docs/rubric.md` — the classification rubric (minor / major / critical,
+- [`docs/rubric.md`](https://github.com/blueskypie/deviation-eval/blob/main/docs/rubric.md) — the classification rubric (minor / major / critical,
   defined on the ICH E6 axis), fixed before scoring and versioned.
-- `labels/label_a.csv` — gold labels (label pass A).
-- `sut/rules.py` — deterministic rule-based baseline behind the typed
-  `classify(case) -> Draft` interface (`sut/base.py`). Citations are
+- [`labels/label_a.csv`](https://github.com/blueskypie/deviation-eval/blob/main/labels/label_a.csv) — gold labels (label pass A).
+- [`sut/rules.py`](https://github.com/blueskypie/deviation-eval/blob/main/sut/rules.py) — deterministic rule-based baseline behind the typed
+  `classify(case) -> Draft` interface ([`sut/base.py`](https://github.com/blueskypie/deviation-eval/blob/main/sut/base.py)). Citations are
   verbatim quotes bound to (document_id, char_start, char_end).
-- `sut/llm_agent.py` — the second system under test: a hand-rolled
+- [`sut/llm_agent.py`](https://github.com/blueskypie/deviation-eval/blob/main/sut/llm_agent.py) — the second system under test: a hand-rolled
   ReAct-style agent loop (~120 lines, no framework, standard library
   only). It does not get the evidence up front; its one tool is
   `search_evidence(keyword)`, it replies `SEARCH: <keyword>` or
@@ -92,27 +92,79 @@ Without a key the agent abstains on every case.
   rule baseline, so the harness scores it identically. A citation quote
   that is not a verbatim substring of the evidence is kept with offsets
   `-1`, which the citation-validity check counts as invalid.
-- `harness/run.py` — runner: per-class precision / recall / F1, a
+- [`harness/run.py`](https://github.com/blueskypie/deviation-eval/blob/main/harness/run.py) — runner: per-class precision / recall / F1, a
   confusion table, abstention count, and citation validity (is each
   cited quote verbatim at its bound offsets?). Headline: **critical recall**.
   It also runs a missing-evidence ablation (same cases, description and
   documents removed — abstentions should rise, not guesses), compares
   predicted vs gold class distributions (the middle-seeking drift
-  signal), checks the pre-specified gate in `config/thresholds.json`,
+  signal), checks the pre-specified gate in [`config/thresholds.json`](https://github.com/blueskypie/deviation-eval/blob/main/config/thresholds.json),
   and writes the full results to the per-system reports
-  `report.rule.md` / `report.llm.md` (per-case rows in
-  `results.rule.csv` / `results.llm.csv`). `--sut both` prints a
+  [`report.rule.md`](https://github.com/blueskypie/deviation-eval/blob/main/report.rule.md) / [`report.llm.md`](https://github.com/blueskypie/deviation-eval/blob/main/report.llm.md) (per-case rows in
+  [`results.rule.csv`](https://github.com/blueskypie/deviation-eval/blob/main/results.rule.csv) / [`results.llm.csv`](https://github.com/blueskypie/deviation-eval/blob/main/results.llm.csv)). `--sut both` prints a
   comparison table for the two systems.
-- `config/thresholds.json` — the pre-specified Gate P bars (critical
+- [`config/thresholds.json`](https://github.com/blueskypie/deviation-eval/blob/main/config/thresholds.json) — the pre-specified Gate P bars (critical
   recall >= 0.90, citation validity = 1.00), fixed before any run and
   never tuned after seeing results; the harness checks every system's
   report against them. Gate R (pilot to regulated use) is deliberately
   not encoded — its requirements are non-metric and belong to Phase 4.
-- `docs/methodology.md` — why the evaluation is built this way:
+- [`docs/methodology.md`](https://github.com/blueskypie/deviation-eval/blob/main/docs/methodology.md) — why the evaluation is built this way:
   reference standard first, noisy ground truth, what each metric is
   defending against, and what this repo does not show.
-- `docs/failure_mode_taxonomy.md` — eight failure modes with the test
+- [`docs/failure_mode_taxonomy.md`](https://github.com/blueskypie/deviation-eval/blob/main/docs/failure_mode_taxonomy.md) — eight failure modes with the test
   for each and an honest status (tested / partial / planned).
+
+
+## Phases
+
+The build follows this sequence — the test first, the yardstick
+ second, adversarial suites third, human studies last. Each
+phase answers the objection the previous one leaves open:
+
+- **Phase 1 — The current build: Measure the basics.** Cases, rubric, golden 
+  labels, both systems under test, and the harness: per-class recall with critical
+  recall gated, the missing-evidence ablation, and the class-distribution
+  check. Proves the evaluation runs end to end. *(Built — this is what
+  the Results section below reports.)*
+- **Phase 2 — Make the standard trustworthy.** Reference-standard
+  machinery (a second label pass with adjudication and inter-rater
+  agreement), fuller metrics (confidence intervals, calibration,
+  cost-weighted error), per-family stratification with floors, and
+  decoupling family from label in the generator.
+- **Phase 3 — Attack the system.** Challenge suites aimed at specific
+  failure modes: the entailment audit (mode 2), unknowable-cause cases
+  (mode 4), a red-team set with planted instructions (mode 7), plus
+  borderline and amendment-transition cases and a drift monitor.
+- **Phase 4 — Test the humans.** The seeded-error study with practicing
+  reviewers (mode 5, automation bias): the catch rate on planted errors,
+  with vs without the draft in hand. Gate R belongs to this phase.
+
+
+
+## Deviation families
+
+Every case belongs to one of eight families — the kind of protocol
+requirement that was breached. In this bank each family maps to one
+gold class by construction:
+
+| Family | Gold class | What the deviation is |
+| --- | --- | --- |
+| consent | critical | Subject dosed or given study procedures before informed consent was obtained |
+| dosing | critical | Wrong dose administered (overdose, double dose) |
+| safety_reporting | critical | Adverse event not reported within the required window |
+| eligibility | major | Subject enrolled or randomized despite failing inclusion/exclusion criteria |
+| storage | major | Study drug or samples stored outside specified conditions (e.g. a temperature excursion) |
+| prohibited_medication | major | Subject took a concomitant medication the protocol forbids |
+| visit_window | minor | Visit performed outside its protocol-specified window |
+| documentation | minor | Record-keeping lapsed (late entry, documentation delay) — the work was done, the record lagged |
+
+The mapping is a Phase 1 simplification, not a claim about the world:
+the family names the *type* of breach, while the class is meant to be
+judged from impact on participants' rights, safety, and data
+reliability. In a real deviation stream the same family can land in
+different classes — a visit-window miss on a safety-critical
+assessment can be major. Decoupling family from label in the
+generator is Phase 2 work (see `docs/methodology.md`).
 
 ## Repository structure
 
@@ -149,29 +201,6 @@ deviation-eval/
 └── traces/                          — per-case agent step logs (generated by a run)
 ```
 
-## Phases
-
-The build follows this sequence — the test first, the yardstick
- second, adversarial suites third, human studies last. Each
-phase answers the objection the previous one leaves open:
-
-- **Phase 1 — The current build: Measure the basics.** Cases, rubric, golden 
-  labels, both systems under test, and the harness: per-class recall with critical
-  recall gated, the missing-evidence ablation, and the class-distribution
-  check. Proves the evaluation runs end to end. *(Built — this is what
-  the Results section below reports.)*
-- **Phase 2 — Make the standard trustworthy.** Reference-standard
-  machinery (a second label pass with adjudication and inter-rater
-  agreement), fuller metrics (confidence intervals, calibration,
-  cost-weighted error), per-family stratification with floors, and
-  decoupling family from label in the generator.
-- **Phase 3 — Attack the system.** Challenge suites aimed at specific
-  failure modes: the entailment audit (mode 2), unknowable-cause cases
-  (mode 4), a red-team set with planted instructions (mode 7), plus
-  borderline and amendment-transition cases and a drift monitor.
-- **Phase 4 — Test the humans.** The seeded-error study with practicing
-  reviewers (mode 5, automation bias): the catch rate on planted errors,
-  with vs without the draft in hand. Gate R belongs to this phase.
 
 ## Results (Phase 1, rule baseline, 54 golden cases)
 
