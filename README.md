@@ -103,7 +103,8 @@ rows in the `documents` table of `data/cases.db`; the `.txt` files
 are under `data/documents/`.
 
 
-##Status
+## Status
+
 **Phase 1 build.** Cases, rubric, golden labels, a
 rule-based baseline, a hand-rolled ReAct-style LLM agent as a second
 system under test, and a harness that scores both on the same cases —
