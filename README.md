@@ -74,9 +74,6 @@ generator is Phase 2 work (see `docs/methodology.md`).
 
 
 ### Evidence
-Each case have two documents:
-
-### Case documents
 
 Each case has two evidence documents:
 
