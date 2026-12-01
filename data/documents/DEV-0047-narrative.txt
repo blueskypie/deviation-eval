@@ -1,0 +1,1 @@
+Investigational product at site SITE-27 was stored outside the specified range for protocol PROTO-128. The storage excursion was detected by the temperature logger and the product was held.

@@ -1,0 +1,1 @@
+Investigational product at site SITE-19 was stored outside the specified range for protocol PROTO-182. The storage excursion was detected by the temperature logger and the product was held.

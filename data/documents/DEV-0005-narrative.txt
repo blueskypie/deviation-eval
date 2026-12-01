@@ -1,0 +1,1 @@
+Subject S-189 started a prohibited medication during protocol PROTO-175 at site SITE-64. The prohibited medication may affect the endpoint assessment and was flagged at the monitoring visit.

@@ -1,0 +1,1 @@
+A subject at site SITE-93 underwent screening procedures for protocol PROTO-191 although consent was not obtained until after the procedures. Consent not obtained is documented in the site log.

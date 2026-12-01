@@ -1,0 +1,1 @@
+Subject S-949 started a prohibited medication during protocol PROTO-180 at site SITE-89. The prohibited medication may affect the endpoint assessment and was flagged at the monitoring visit.
