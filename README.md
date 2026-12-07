@@ -1,5 +1,11 @@
 # DeviationEval
 
+
+![version](https://img.shields.io/badge/version-2.0-blue)
+[![Repo Status](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
+![status](https://img.shields.io/badge/status-stable-brightgreen)
+
+
 ## Introduction
 
 ### What this is
