@@ -1,1 +1,1 @@
-A dosing error at site SITE-68: subject S-489 was given the wrong dose of study drug in protocol PROTO-135. The overdose was recorded and the subject was placed under observation.
+Subject S-489 received a double dose of investigational product at site SITE-68 under protocol PROTO-135. The wrong dose was identified the same day; the subject was monitored and no adverse event was reported at the time of the log entry.

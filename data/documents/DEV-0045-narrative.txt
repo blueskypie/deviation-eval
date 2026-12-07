@@ -1,1 +1,1 @@
-A prohibited medication was prescribed to subject S-651 at site SITE-84 while on protocol PROTO-133. The site documented the use and the medical monitor was notified.
+Subject S-651 took a single dose of an over-the-counter medication on the prohibited list during protocol PROTO-133 at site SITE-84. The medical monitor assessed no interaction with the study drug and no effect on the endpoint assessment; the prohibited medication use was documented and the subject continued.

@@ -1,1 +1,1 @@
-Site SITE-61 failed to report a hospitalisation for subject S-538 in protocol PROTO-174 within 24 hours. The safety lab results arrived late and the event was logged after the deadline.
+A non-serious adverse event for subject S-538 under protocol PROTO-174 was reported to the sponsor 5 days after site SITE-61 became aware, beyond the window required for non-serious events. The event resolved without treatment and the late report did not affect safety oversight.

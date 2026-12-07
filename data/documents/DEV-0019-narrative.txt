@@ -1,1 +1,1 @@
-Subject S-649 received a double dose of investigational product at site SITE-58 under protocol PROTO-115. The wrong dose was identified the same day; the subject was monitored and no adverse event was reported at the time of the log entry.
+Subject S-649 missed one scheduled dose of investigational product under protocol PROTO-115 at site SITE-58 after a site scheduling error. The missed dose was documented the same day and the subject continued on protocol.

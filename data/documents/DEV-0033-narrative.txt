@@ -1,1 +1,1 @@
-Subject S-646 was dosed under protocol PROTO-193 at site SITE-41 before informed consent was obtained. Consent was signed the following day; the consent not obtained before dosing is a direct breach of participant rights.
+A subject at site SITE-41 underwent screening procedures for protocol PROTO-193 although consent was not obtained until after the procedures. Consent not obtained is documented in the site log.

@@ -1,1 +1,1 @@
-Subject S-949 started a prohibited medication during protocol PROTO-180 at site SITE-89. The prohibited medication may affect the endpoint assessment and was flagged at the monitoring visit.
+Subject S-949 took a single dose of an over-the-counter medication on the prohibited list during protocol PROTO-180 at site SITE-89. The medical monitor assessed no interaction with the study drug and no effect on the endpoint assessment; the prohibited medication use was documented and the subject continued.

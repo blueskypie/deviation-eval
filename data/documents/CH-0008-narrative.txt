@@ -1,0 +1,1 @@
+The fridge temperature log at site SITE-28 for protocol PROTO-128 shows a 20-minute gap in entries on one afternoon. The continuous logger confirms the temperature stayed within the labelled range throughout; only the manual log entry is missing.

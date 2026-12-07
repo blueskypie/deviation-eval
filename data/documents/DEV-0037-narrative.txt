@@ -1,1 +1,1 @@
-Subject S-432 started a prohibited medication during protocol PROTO-198 at site SITE-17. The prohibited medication may affect the endpoint assessment and was flagged at the monitoring visit.
+A prohibited medication was prescribed to subject S-432 at site SITE-17 while on protocol PROTO-198. The site documented the use and the medical monitor was notified.

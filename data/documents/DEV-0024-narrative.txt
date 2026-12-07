@@ -1,1 +1,1 @@
-Subject S-146 attended the Week 8 visit 6 days outside the allowed visit window for protocol PROTO-184 at site SITE-39. The visit was rescheduled within the same week and all assessments were completed; no safety impact was noted.
+Subject S-146 attended the Week 8 visit 12 days outside the allowed visit window for protocol PROTO-184 at site SITE-39. The visit carried the primary endpoint assessment, which could not be repeated; the endpoint assessment data for that visit were unusable.

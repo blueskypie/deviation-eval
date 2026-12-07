@@ -1,1 +1,1 @@
-Subject S-180 was randomised under protocol PROTO-170 despite meeting an exclusion criterion (a prohibited medication at screening). The eligibility violation was identified at the Week 2 monitoring visit at site SITE-47.
+An ineligible subject was randomised under protocol PROTO-170 at site SITE-47: the subject had been excluded for a cardiac history, a safety exclusion, and was dosed after randomisation. The ineligible enrolment was identified at the Week 2 monitoring visit.

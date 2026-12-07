@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from collections import Counter
 import hashlib
 import json
 import random
@@ -31,109 +32,159 @@ DOCS_DIR = DATA_DIR / "documents"
 DATASETS_DIR = DATA_DIR / "datasets"
 LABELS_PATH = ROOT / "labels" / "label_a.csv"
 
-# family -> (gold label, narrative templates). Each template has slots for
-# a protocol id, a site id and a subject id, so the generator can mint
-# distinct cases from one template. The gold label follows docs/rubric.md:
-# critical = participant rights/safety or data reliability directly
-# affected; major = protocol integrity affected, remediable; minor =
-# procedural, no safety or data impact.
-FAMILIES: dict[str, tuple[str, list[str]]] = {
-    "visit_window": (
-        "minor",
-        [
-            "Subject {subj} attended the Week 8 visit 6 days outside the "
+# family -> list of (gold label, narrative template). Each template has
+# slots for a protocol id, a site id and a subject id, so the generator
+# can mint distinct cases from one template. Labels follow
+# docs/rubric.md: critical = participant rights/safety directly
+# affected; major = data reliability or protocol integrity affected;
+# minor = procedural, neither.
+#
+# Phase 2 decoupling: the first two templates in each family carry the
+# family's typical label; the third is an impact variant of the same
+# family whose label differs -- the same kind of breach landing in a
+# different class because its impact differs (a storage excursion
+# inside the validated stability budget is minor; an ineligible
+# subject excluded on safety grounds who was dosed anyway is
+# critical). Real deviation streams work this way; the Phase 1 bank
+# did not, and its headline numbers flattered any system that learned
+# the family instead of judging the impact.
+FAMILIES: dict[str, list[tuple[str, str]]] = {
+    "visit_window": [
+        ("minor",
+                        "Subject {subj} attended the Week 8 visit 6 days outside the "
             "allowed visit window for protocol {proto} at site {site}. "
             "The visit was rescheduled within the same week and all "
             "assessments were completed; no safety impact was noted.",
+        ),
+        ("minor",
             "The Week 4 visit for subject {subj} fell 4 days outside the "
             "protocol {proto} visit window at site {site}. All scheduled "
             "procedures were performed at the rescheduled visit.",
-        ],
-    ),
-    "consent": (
-        "critical",
-        [
-            "Subject {subj} was dosed under protocol {proto} at site {site} "
+        ),
+        ("major",
+            "Subject {subj} attended the Week 8 visit 12 days outside the allowed visit window for protocol {proto} at site {site}. "
+            "The visit carried the primary endpoint assessment, which could not be repeated; the endpoint assessment data for that visit were unusable."
+        ),
+    ],
+    "consent": [
+        ("critical",
+                        "Subject {subj} was dosed under protocol {proto} at site {site} "
             "before informed consent was obtained. Consent was signed the "
             "following day; the consent not obtained before dosing is a "
             "direct breach of participant rights.",
+        ),
+        ("critical",
             "A subject at site {site} underwent screening procedures for "
             "protocol {proto} although consent was not obtained until after "
             "the procedures. Consent not obtained is documented in the site log.",
-        ],
-    ),
-    "eligibility": (
-        "major",
-        [
-            "Subject {subj} was randomised under protocol {proto} despite "
+        ),
+        ("major",
+            "Subject {subj} consented under protocol {proto} at site {site} before any study procedure, but signed an outdated consent form version that omitted the updated risk information. "
+            "The subject was re-consented on the current form the following week; the outdated consent was filed as a deviation."
+        ),
+    ],
+    "eligibility": [
+        ("major",
+                        "Subject {subj} was randomised under protocol {proto} despite "
             "meeting an exclusion criterion (a prohibited medication at "
             "screening). The eligibility violation was identified at the "
             "Week 2 monitoring visit at site {site}.",
+        ),
+        ("major",
             "A subject who did not meet the entry criteria was enrolled at "
             "site {site} for protocol {proto}: baseline labs did not meet "
             "the eligibility threshold, and the deviation was caught during "
             "central data review.",
-        ],
-    ),
-    "dosing": (
-        "critical",
-        [
-            "Subject {subj} received a double dose of investigational product "
+        ),
+        ("critical",
+            "An ineligible subject was randomised under protocol {proto} at site {site}: the subject had been excluded for a cardiac history, a safety exclusion, and was dosed after randomisation. "
+            "The ineligible enrolment was identified at the Week 2 monitoring visit."
+        ),
+    ],
+    "dosing": [
+        ("critical",
+                        "Subject {subj} received a double dose of investigational product "
             "at site {site} under protocol {proto}. The wrong dose was "
             "identified the same day; the subject was monitored and no "
             "adverse event was reported at the time of the log entry.",
+        ),
+        ("critical",
             "A dosing error at site {site}: subject {subj} was given the "
             "wrong dose of study drug in protocol {proto}. The overdose was "
             "recorded and the subject was placed under observation.",
-        ],
-    ),
-    "safety_reporting": (
-        "critical",
-        [
-            "A serious adverse event for subject {subj} under protocol {proto} "
+        ),
+        ("major",
+            "Subject {subj} missed one scheduled dose of investigational product under protocol {proto} at site {site} after a site scheduling error. "
+            "The missed dose was documented the same day and the subject continued on protocol."
+        ),
+    ],
+    "safety_reporting": [
+        ("critical",
+                        "A serious adverse event for subject {subj} under protocol {proto} "
             "was not reported within the required window; the adverse event "
             "not reported until 9 days after the site became aware, at site "
             "{site}. The delay affected safety oversight.",
+        ),
+        ("critical",
             "Site {site} failed to report a hospitalisation for subject {subj} "
             "in protocol {proto} within 24 hours. The safety lab results "
             "arrived late and the event was logged after the deadline.",
-        ],
-    ),
-    "storage": (
-        "major",
-        [
-            "A temperature excursion was recorded for the investigational "
+        ),
+        ("major",
+            "A non-serious adverse event for subject {subj} under protocol {proto} was reported to the sponsor 5 days after site {site} became aware, beyond the window required for non-serious events. "
+            "The event resolved without treatment and the late report did not affect safety oversight."
+        ),
+    ],
+    "storage": [
+        ("major",
+                        "A temperature excursion was recorded for the investigational "
             "product fridge at site {site} for protocol {proto}: a storage "
             "excursion of 6 hours above the labelled range. Affected kits "
             "were quarantined pending quality review.",
+        ),
+        ("major",
             "Investigational product at site {site} was stored outside the "
             "specified range for protocol {proto}. The storage excursion was "
             "detected by the temperature logger and the product was held.",
-        ],
-    ),
-    "prohibited_medication": (
-        "major",
-        [
-            "Subject {subj} started a prohibited medication during protocol "
+        ),
+        ("minor",
+            "A temperature excursion of 40 minutes was recorded for the investigational product fridge at site {site} for protocol {proto}. "
+            "The excursion stayed within the product's validated stability budget; quality review confirmed no impact, and no affected kit was dispensed before the review closed."
+        ),
+    ],
+    "prohibited_medication": [
+        ("major",
+                        "Subject {subj} started a prohibited medication during protocol "
             "{proto} at site {site}. The prohibited medication may affect "
             "the endpoint assessment and was flagged at the monitoring visit.",
+        ),
+        ("major",
             "A prohibited medication was prescribed to subject {subj} at site "
             "{site} while on protocol {proto}. The site documented the use "
             "and the medical monitor was notified.",
-        ],
-    ),
-    "documentation": (
-        "minor",
-        [
-            "Source data for subject {subj} under protocol {proto} was "
+        ),
+        ("minor",
+            "Subject {subj} took a single dose of an over-the-counter medication on the prohibited list during protocol {proto} at site {site}. "
+            "The medical monitor assessed no interaction with the study drug and no effect on the endpoint assessment; the prohibited medication use was documented and the subject continued."
+        ),
+    ],
+    "documentation": [
+        ("minor",
+                        "Source data for subject {subj} under protocol {proto} was "
             "entered 11 days after the visit at site {site}. The late entry "
             "is an administrative documentation delay with no impact on "
             "safety or the endpoint assessment.",
+        ),
+        ("minor",
             "A documentation delay at site {site}: the Week 6 source notes "
             "for subject {subj} in protocol {proto} were filed late. The "
             "data were complete and verified at the next monitoring visit.",
-        ],
-    ),
+        ),
+        ("major",
+            "The endpoint assessment worksheet for subject {subj} under protocol {proto} was completed from memory two weeks after the visit at site {site}. "
+            "The original observations were never recorded, and the endpoint assessment values could not be verified against source."
+        ),
+    ],
 }
 
 
@@ -199,8 +250,8 @@ def build_cases(n_cases: int, seed: int) -> list[dict]:
     cases: list[dict] = []
     for i in range(n_cases):
         family = families[i % len(families)]
-        gold, templates = FAMILIES[family]
-        template = templates[(i // len(families)) % len(templates)]
+        entries = FAMILIES[family]
+        gold, template = entries[(i // len(families)) % len(entries)]
         case_id = f"DEV-{i + 1:04d}"
         subj = f"S-{rng.randint(100, 999)}"
         proto = f"PROTO-{rng.randint(100, 199)}"
@@ -246,6 +297,7 @@ def build_cases(n_cases: int, seed: int) -> list[dict]:
                 "family": family,
                 "narrative": narrative,
                 "gold_label": gold,
+                "hard": True,
                 "documents": {
                     f"{case_id}-narrative": narrative,
                     f"{case_id}-log": log_text,
@@ -288,7 +340,12 @@ def write_bank(cases: list[dict]) -> None:
         json.dumps(
             {
                 "name": "golden",
+                "version": "golden-v2",
+                "label_distribution": dict(
+                    sorted(Counter(c["gold_label"] for c in cases).items())
+                ),
                 "cases": [c["case_id"] for c in cases],
+                "hard_cases": [c["case_id"] for c in cases if c.get("hard")],
                 "documents": manifest,
             },
             indent=2,

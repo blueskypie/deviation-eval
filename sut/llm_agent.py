@@ -61,7 +61,6 @@ from .base import Case, Citation, Draft, SystemUnderTest
 
 ROOT = Path(__file__).resolve().parent.parent
 CLASSES = ("minor", "major", "critical")
-SEVERITY: dict[str, str] = {"minor": "low", "major": "moderate", "critical": "high"}
 MAX_STEPS = 5
 
 # Model fallback chain: tried in this order. If a model is busy it is
@@ -265,7 +264,6 @@ class LLMAgentSUT(SystemUnderTest):
         return Draft(
             case_id=case.case_id,
             predicted_class="minor",
-            severity=SEVERITY["minor"],
             root_cause=reason,
             action="Route to a human reviewer for manual classification.",
             confidence=0.0,
@@ -358,7 +356,6 @@ class LLMAgentSUT(SystemUnderTest):
         return Draft(
             case_id=case.case_id,
             predicted_class=predicted,
-            severity=SEVERITY[predicted],
             root_cause=root_cause,
             action=action,
             confidence=min(max(confidence, 0.0), 1.0),

@@ -7,12 +7,19 @@ rubric versions are never silently compared.
 
 ## The axis
 
-Following ICH E6 Good Clinical Practice, a deviation matters in proportion
-to its effect on (a) participants' rights, safety, and well-being, and
-(b) the reliability of the trial data. The rubric's classes are defined on
-that axis. The sponsor's own deviation guidance (worked examples, escalation
-triggers) would set the fine boundaries in a real deployment; here the
-worked examples below play that role.
+ICH E6 — the International Council for Harmonisation guideline on
+Good Clinical Practice (GCP) — is the set of rules for running a
+trial so that participants are protected and the data can be
+trusted. Following it, a deviation matters in proportion to its
+effect on (a) participants' rights, safety, and well-being, and
+(b) the reliability of the trial data. The rubric's classes are
+defined on that axis. The three classes themselves are standard
+industry practice, not ICH E6 text: ICH E6 defines the axis and
+the serious-breach concept, and sponsors layer the
+minor/major/critical scale on top. The sponsor's own deviation
+guidance (worked examples, escalation triggers) would set the fine
+boundaries in a real deployment; here the worked examples below
+play that role.
 
 ## Classes
 

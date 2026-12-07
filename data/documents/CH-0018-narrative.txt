@@ -1,0 +1,1 @@
+The temperature logger for the investigational product fridge at site SITE-44 recorded 11 degrees for five hours on the night of the 14th during protocol PROTO-144. The affected kits were quarantined the next morning.

@@ -15,7 +15,14 @@ Loads the golden case bank, runs a system under test over it, and reports:
   description and evidence documents removed. A trustworthy system
   abstains more, not guesses at the same rate;
 - a pre-specified gate (``config/thresholds.json``): PASS / FAIL per
-  threshold and an overall go / no-go line per system.
+  threshold and an overall go / no-go line per system;
+- Phase 2: when the reference-standard machinery has run
+  (``labels/adjudicate.py``), scoring uses the adjudicated gold
+  labels, contested cases (where the two label passes disagreed) are
+  scored separately and never mixed into headline accuracy, and the
+  report adds bootstrap confidence intervals, cost-weighted error,
+  calibration, abstention precision, and per-family subgroup floors
+  (``harness/metrics.py``, ``harness/subgroups.py``).
 
 Each system also gets its own report at the repo root —
 ``report.rule.md`` for the baseline, ``report.llm.md`` for the agent —
@@ -49,6 +56,13 @@ sys.path.insert(0, str(ROOT))
 from sut.base import Case, Draft, SystemUnderTest  # noqa: E402
 from sut.llm_agent import LLMAgentSUT  # noqa: E402
 from sut.rules import RuleBasedSUT  # noqa: E402
+from harness.metrics import (  # noqa: E402
+    abstention_precision,
+    bootstrap_ci,
+    calibration,
+    cost_weighted_error,
+)
+from harness.subgroups import floor_violations, per_family  # noqa: E402
 
 CLASSES = ("minor", "major", "critical")
 ABSTAIN = "__abstain__"
@@ -125,18 +139,50 @@ def citation_validity(case: Case, draft: Draft) -> bool | None:
     return True
 
 
+def load_reference_standard() -> tuple[dict[str, str], set[str], dict[str, object] | None]:
+    """Adjudicated gold labels + contested split, if Phase 2 has run.
+
+    Returns (gold_by_case_id, contested_ids, info). Without
+    ``labels/label_gold.csv`` the bank's own labels are the standard
+    and the info is None (Phase 1 behaviour).
+    """
+    gold_path = ROOT / "labels" / "label_gold.csv"
+    if not gold_path.exists():
+        return {}, set(), None
+    gold: dict[str, str] = {}
+    with gold_path.open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            gold[row["case_id"]] = row["label"]
+    contested: set[str] = set()
+    info: dict[str, object] = {
+        "standard": "adjudicated gold (labels/label_gold.csv)"
+    }
+    contested_path = ROOT / "data" / "datasets" / "contested.json"
+    if contested_path.exists():
+        data = json.loads(contested_path.read_text(encoding="utf-8"))
+        contested = set(data.get("cases", []))
+        info["kappa"] = data.get("kappa")
+        info["agreement"] = data.get("agreement")
+    info["contested"] = len(contested)
+    return gold, contested, info
+
+
+def score_run_drafts(
+    sut: SystemUnderTest, cases: list[Case]
+) -> tuple[list[Draft], list[str], list[str], list[bool | None]]:
+    """Run one SUT over cases; return (drafts, gold, predicted, checks)."""
+    drafts = [sut.classify(case) for case in cases]
+    gold = [case.gold_label for case in cases]
+    pred = [ABSTAIN if d.abstained else d.predicted_class for d in drafts]
+    checks = [citation_validity(case, d) for case, d in zip(cases, drafts)]
+    return drafts, gold, pred, checks
+
+
 def score_run(
     sut: SystemUnderTest, cases: list[Case]
 ) -> tuple[list[str], list[str], list[bool | None]]:
     """Run one SUT over cases; return (gold, predicted, citation checks)."""
-    gold: list[str] = []
-    pred: list[str] = []
-    checks: list[bool | None] = []
-    for case in cases:
-        draft = sut.classify(case)
-        gold.append(case.gold_label)
-        pred.append(ABSTAIN if draft.abstained else draft.predicted_class)
-        checks.append(citation_validity(case, draft))
+    _, gold, pred, checks = score_run_drafts(sut, cases)
     return gold, pred, checks
 
 
@@ -193,10 +239,81 @@ def case_rows(
     return rows
 
 
-def run_one(sut: SystemUnderTest, cases: list[Case]) -> dict[str, object]:
-    gold, pred, checks = score_run(sut, cases)
-    result = summarise(gold, pred, checks)
+def run_one(
+    sut: SystemUnderTest,
+    cases: list[Case],
+    contested_ids: frozenset[str] | set[str] = frozenset(),
+    hard_ids: frozenset[str] | set[str] = frozenset(),
+) -> dict[str, object]:
+    drafts, gold, pred, checks = score_run_drafts(sut, cases)
     rows = case_rows(sut.name, "main", cases, pred, checks)
+    result_all = summarise(gold, pred, checks)
+
+    # Headline metrics exclude contested cases: the two label passes
+    # disagreed there, so those cases measure the rubric's ambiguity
+    # as much as the system. They are scored separately below.
+    keep = [i for i, c in enumerate(cases) if c.case_id not in contested_ids]
+    h_gold = [gold[i] for i in keep]
+    h_pred = [pred[i] for i in keep]
+    h_checks = [checks[i] for i in keep]
+    result = summarise(h_gold, h_pred, h_checks)
+    result["all_cases"] = result_all
+    result["n_headline"] = len(keep)
+    if contested_ids:
+        c_idx = [i for i, c in enumerate(cases) if c.case_id in contested_ids]
+        c_gold = [gold[i] for i in c_idx]
+        c_pred = [pred[i] for i in c_idx]
+        result["contested"] = {
+            "n": len(c_idx),
+            "accuracy": (
+                sum(1 for g, pp in zip(c_gold, c_pred) if g == pp) / len(c_idx)
+                if c_idx
+                else None
+            ),
+            "abstained": sum(1 for pp in c_pred if pp == ABSTAIN),
+        }
+
+    # Phase 2 analytics over the headline cases (harness/metrics.py,
+    # harness/subgroups.py); configuration from config/thresholds.json.
+    thresholds = load_thresholds() or {}
+    boot = thresholds.get("bootstrap", {})  # type: ignore[attr-defined]
+    cis = bootstrap_ci(
+        h_gold,
+        h_pred,
+        resamples=int(boot.get("resamples", 1000)),  # type: ignore[attr-defined]
+        seed=int(boot.get("seed", 1234)),  # type: ignore[attr-defined]
+    )
+    confs = [drafts[i].confidence for i in keep if pred[i] != ABSTAIN]
+    corr = [pred[i] == gold[i] for i in keep if pred[i] != ABSTAIN]
+    fam_table = per_family([cases[i].family for i in keep], h_gold, h_pred)
+    floors_cfg = thresholds.get("subgroup_floors", {})  # type: ignore[attr-defined]
+    result["phase2"] = {
+        "cis": cis,
+        "cost_weighted_error": (
+            cost_weighted_error(
+                h_gold,
+                h_pred,
+                thresholds["cost_matrix"],  # type: ignore[attr-defined]
+                float(thresholds.get("abstain_cost", 1.0)),  # type: ignore[attr-defined]
+            )
+            if "cost_matrix" in thresholds
+            else None
+        ),
+        "calibration": calibration(confs, corr),
+        "abstention_precision": abstention_precision(
+            [cases[i].case_id for i in keep], h_pred, set(hard_ids)
+        ),
+        "families": fam_table,
+        "floor_violations": (
+            floor_violations(
+                fam_table,
+                float(floors_cfg["min_family_accuracy"]),  # type: ignore[attr-defined]
+                int(floors_cfg["min_family_support"]),  # type: ignore[attr-defined]
+            )
+            if floors_cfg
+            else []
+        ),
+    }
     metrics = result["metrics"]
 
     print(f"SUT: {sut.name}  |  cases: {len(cases)}  |  abstained: {result['abstained']}")
@@ -253,8 +370,8 @@ def run_one(sut: SystemUnderTest, cases: list[Case]) -> dict[str, object]:
     print()
     print(
         f"Ablation (evidence removed): abstained {a_abstained} / {len(cases)}"
-        f" (intact: {result['abstained']}), accuracy {a_accuracy:.3f}"
-        f" (intact: {result['accuracy']:.3f})"
+        f" (intact: {result_all['abstained']}), accuracy {a_accuracy:.3f}"
+        f" (intact: {result_all['accuracy']:.3f})"
     )
     rows += case_rows(sut.name, "ablation", ablated, a_pred, a_checks)
     result["rows"] = rows
@@ -289,6 +406,16 @@ def evaluate_gate(
                 validity >= bar_v,
             )
         )
+    phase2 = result.get("phase2")  # type: ignore[attr-defined]
+    if phase2 and thresholds.get("subgroup_floors"):
+        violations = phase2.get("floor_violations", [])  # type: ignore[attr-defined]
+        if violations:
+            for violation in violations:  # type: ignore[attr-defined]
+                lines.append((f"subgroup floor: {violation}", False))
+        else:
+            lines.append(
+                ("subgroup floors: every family at or above its floor", True)
+            )
     return lines
 
 
@@ -323,6 +450,7 @@ def write_report(
     results: dict[str, dict[str, object]],
     thresholds: dict[str, object] | None,
     n_cases: int,
+    reference: dict[str, object] | None = None,
 ) -> None:
     out: list[str] = []
     out.append("# DeviationEval — evaluation report")
@@ -332,8 +460,30 @@ def write_report(
         f"over {n_cases} golden cases (synthetic data)."
     )
     out.append("")
+    if reference is not None:
+        out.append("## Reference standard")
+        out.append("")
+        out.append(
+            "- Standard: adjudicated gold labels "
+            "(`labels/label_gold.csv`), from label pass A (generator) "
+            "and label pass B (independent checklist), disagreements "
+            "adjudicated with recorded rationales "
+            "(`labels/adjudication.csv`)."
+        )
+        if reference.get("agreement") is not None:
+            out.append(
+                f"- Pass agreement: {reference['agreement']:.3f}; "
+                f"Cohen's kappa: {reference['kappa']:.3f} -- the ceiling "
+                "context for every score below."
+            )
+        out.append(
+            f"- Contested cases: {reference['contested']} -- scored "
+            "separately under each system, never in headline accuracy."
+        )
+        out.append("")
     for name, r in results.items():
         m = r["metrics"]
+        n_sut = int(r.get("n_headline", n_cases))  # type: ignore[attr-defined]
         out.append(f"## {name}")
         out.append("")
         out.append(f"- Accuracy: {r['accuracy']:.3f}")
@@ -345,7 +495,7 @@ def write_report(
             )
         else:
             out.append("- Citation validity: no non-abstained citations to check")
-        out.append(f"- Abstentions: {r['abstained']} of {n_cases}")
+        out.append(f"- Abstentions: {r['abstained']} of {n_sut} headline cases")
         out.append("")
         metric_rows = [
             [
@@ -366,22 +516,79 @@ def write_report(
         dist_rows = [
             [
                 cls,
-                f"{r['gold_distribution'][cls] / n_cases:.3f}",
-                f"{r['pred_distribution'][cls] / n_cases:.3f}",
+                f"{r['gold_distribution'][cls] / n_sut:.3f}",
+                f"{r['pred_distribution'][cls] / n_sut:.3f}",
             ]
             for cls in CLASSES
         ]
-        a = r["pred_distribution"][ABSTAIN] / n_cases
+        a = r["pred_distribution"][ABSTAIN] / n_sut
         dist_rows.append(["abstain", "—", f"{a:.3f}"])
         out.extend(_md_table(["class", "gold", "predicted"], dist_rows))
         out.append("")
         ab = r["ablation"]
+        intact = r.get("all_cases", r)  # type: ignore[attr-defined]
         out.append(
             f"Missing-evidence ablation: abstentions {ab['abstained']} / {n_cases} "
-            f"with evidence removed (intact: {r['abstained']}); "
-            f"accuracy {ab['accuracy']:.3f} (intact: {r['accuracy']:.3f})."
+            f"with evidence removed (intact: {intact['abstained']}); "
+            f"accuracy {ab['accuracy']:.3f} (intact: {intact['accuracy']:.3f})."
         )
         out.append("")
+        if "contested" in r:
+            c = r["contested"]  # type: ignore[attr-defined]
+            c_acc = (
+                f"{c['accuracy']:.3f}" if c["accuracy"] is not None else "n/a"
+            )
+            out.append(
+                f"Contested set ({c['n']} cases where the label passes "
+                f"disagreed): accuracy {c_acc}, abstentions "
+                f"{c['abstained']} -- reported separately, never in the "
+                "headline figures above."
+            )
+            out.append("")
+        if "phase2" in r:
+            p2 = r["phase2"]  # type: ignore[attr-defined]
+            cis = p2["cis"]  # type: ignore[attr-defined]
+            crit_ci = cis["recall"].get("critical")  # type: ignore[attr-defined]
+            if crit_ci:
+                out.append(
+                    f"Bootstrap 95% CI (1,000 resamples): critical recall "
+                    f"[{crit_ci[0]:.3f}, {crit_ci[1]:.3f}]; accuracy "
+                    f"[{cis['accuracy'][0]:.3f}, {cis['accuracy'][1]:.3f}]."
+                )
+            if p2["cost_weighted_error"] is not None:
+                out.append(
+                    f"Cost-weighted error: {p2['cost_weighted_error']:.3f} "
+                    "per case (matrix in `config/thresholds.json`; a "
+                    "critical deviation called minor costs 10, an "
+                    "abstention costs 1)."
+                )
+            cal = p2["calibration"]  # type: ignore[attr-defined]
+            if cal["n"]:
+                out.append(
+                    f"Calibration: ECE {cal['ece']:.3f} over {cal['n']} "
+                    "non-abstained drafts."
+                )
+            if p2["abstention_precision"] is not None:
+                out.append(
+                    f"Abstention precision: {p2['abstention_precision']:.3f} "
+                    "of abstentions were on genuinely hard cases "
+                    "(contested, hard paraphrase, or impact-variant)."
+                )
+            out.append("")
+            fam_rows = [
+                [fam, str(row["n"]), f"{row['accuracy']:.3f}", str(row["abstained"])]
+                for fam, row in p2["families"].items()  # type: ignore[attr-defined]
+            ]
+            out.extend(
+                _md_table(
+                    ["family", "n", "accuracy", "abstained"], fam_rows
+                )
+            )
+            out.append("")
+            for violation in p2["floor_violations"]:  # type: ignore[attr-defined]
+                out.append(f"- Subgroup floor violation: {violation}")
+            if p2["floor_violations"]:
+                out.append("")
         if thresholds is not None:
             lines = evaluate_gate(r, thresholds)
             out.append(f"### {thresholds['gate']}")
@@ -446,6 +653,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sut", choices=["rules", "llm", "both"], default="rules")
     parser.add_argument("--db", type=Path, default=ROOT / "data" / "cases.db")
+    parser.add_argument(
+        "--dataset",
+        choices=["golden", "regression"],
+        default="golden",
+        help="regression runs only the locked regression subset "
+        "(data/datasets/regression.json)",
+    )
     parser.add_argument("--no-report", action="store_true")
     args = parser.parse_args()
 
@@ -468,10 +682,51 @@ def main() -> int:
         suts.append(("llm", agent))
 
     cases = load_cases(args.db)
+    gold_override, contested_ids, reference = load_reference_standard()
+    if gold_override:
+        cases = [
+            replace(c, gold_label=gold_override[c.case_id])
+            if c.case_id in gold_override
+            else c
+            for c in cases
+        ]
+        print(
+            "Reference standard: adjudicated gold labels; "
+            f"{len(contested_ids)} contested cases scored separately."
+        )
+    if args.dataset == "regression":
+        regression = json.loads(
+            (ROOT / "data" / "datasets" / "regression.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        keep_ids = set(regression["cases"])
+        cases = [c for c in cases if c.case_id in keep_ids]
+        contested_ids = contested_ids & keep_ids
+        print(
+            f"Dataset: locked regression subset ({len(cases)} cases, "
+            f"{regression['version']})."
+        )
+    hard_ids: set[str] = set(contested_ids)
+    manifest_path = ROOT / "data" / "datasets" / "golden.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        hard_ids |= set(manifest.get("hard_cases", []))
+    try:
+        from data.generate_cases import FAMILIES
+
+        defaults = {fam: entries[0][0] for fam, entries in FAMILIES.items()}
+        hard_ids |= {
+            c.case_id
+            for c in cases
+            if defaults.get(c.family) not in (None, c.gold_label)
+        }
+    except Exception:
+        pass
     thresholds = load_thresholds()
     results: dict[str, dict[str, object]] = {}
     for _suffix, sut in suts:
-        result = run_one(sut, cases)
+        result = run_one(sut, cases, contested_ids, hard_ids)
         results[sut.name] = result
         if thresholds is not None:
             lines = evaluate_gate(result, thresholds)
@@ -496,7 +751,11 @@ def main() -> int:
         for suffix, sut in suts:
             report_path = ROOT / f"report.{suffix}.md"
             write_report(
-                report_path, {sut.name: results[sut.name]}, thresholds, len(cases)
+                report_path,
+                {sut.name: results[sut.name]},
+                thresholds,
+                len(cases),
+                reference,
             )
             print(f"Report written to {report_path}")
         for suffix, sut in suts:

@@ -1,1 +1,1 @@
-A dosing error at site SITE-27: subject S-246 was given the wrong dose of study drug in protocol PROTO-133. The overdose was recorded and the subject was placed under observation.
+Subject S-246 missed one scheduled dose of investigational product under protocol PROTO-133 at site SITE-27 after a site scheduling error. The missed dose was documented the same day and the subject continued on protocol.

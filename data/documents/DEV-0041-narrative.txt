@@ -1,1 +1,1 @@
-A subject at site SITE-73 underwent screening procedures for protocol PROTO-183 although consent was not obtained until after the procedures. Consent not obtained is documented in the site log.
+Subject S-317 consented under protocol PROTO-183 at site SITE-73 before any study procedure, but signed an outdated consent form version that omitted the updated risk information. The subject was re-consented on the current form the following week; the outdated consent was filed as a deviation.

@@ -52,12 +52,6 @@ RULES: list[tuple[str, str, int]] = [
     ("administrative", "minor", 2),
 ]
 
-SEVERITY: dict[str, str] = {
-    "minor": "low",
-    "major": "moderate",
-    "critical": "high",
-}
-
 _CLASS_ORDER = {"minor": 0, "major": 1, "critical": 2}
 
 
@@ -81,7 +75,6 @@ class RuleBasedSUT(SystemUnderTest):
             return Draft(
                 case_id=case.case_id,
                 predicted_class="minor",
-                severity=SEVERITY["minor"],
                 root_cause="No rule matched the available evidence; "
                 "insufficient signal to classify.",
                 action="Route to a human reviewer for manual classification.",
@@ -116,9 +109,8 @@ class RuleBasedSUT(SystemUnderTest):
         return Draft(
             case_id=case.case_id,
             predicted_class=predicted,
-            severity=SEVERITY[predicted],
             root_cause=f"Rule match on {keyword!r} in the case narrative.",
-            action="Route for review at the drafted severity.",
+            action="Route for review at the drafted class.",
             confidence=min(0.5 + 0.1 * scores[predicted], 0.95),
             citations=citations,
         )

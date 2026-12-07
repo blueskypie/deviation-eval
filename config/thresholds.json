@@ -1,1 +1,74 @@
-{"citation_validity_min":1.0,"critical_recall_min":0.9,"gate":"Gate P — prototype to pilot","notes":"Thresholds are pre-specified here, before scoring, and are part of the evaluated contract: a run is reported against them, never tuned to them after the fact. Critical recall carries the bar because under-calling a critical deviation is the safety failure; citation validity must be perfect because a citation that cannot be verified mechanically is decoration, not evidence. Gate R (pilot to regulated use) is intentionally not encoded yet — it adds non-metric requirements (locked regression set under change control, full traceability, audit trail) that belong to Phase 4 of the design."}
+{
+  "citation_validity_min": 1.0,
+  "critical_recall_min": 0.9,
+  "gate": "Gate P \u2014 prototype to pilot",
+  "notes": "Thresholds are pre-specified here, before scoring, and are part of the evaluated contract: a run is reported against them, never tuned to them after the fact. Critical recall carries the Gate P bar because under-calling a critical deviation is the safety failure; citation validity must be perfect because a citation that cannot be verified mechanically is decoration, not evidence. The cost matrix prices errors asymmetrically for the same reason (critical called minor = 10, minor called critical = 3) and prices an abstention at 1, the cost of the human review it routes to. Gate R is strictly stronger and adds non-metric checklist requirements; two of them are deliberately not_met -- a human-factors study and a human entailment audit cannot be satisfied by code, and the config says so rather than letting the pack imply otherwise.",
+  "cost_matrix": {
+    "minor": {
+      "minor": 0.0,
+      "major": 2.0,
+      "critical": 3.0
+    },
+    "major": {
+      "minor": 3.0,
+      "major": 0.0,
+      "critical": 2.0
+    },
+    "critical": {
+      "minor": 10.0,
+      "major": 5.0,
+      "critical": 0.0
+    }
+  },
+  "abstain_cost": 1.0,
+  "subgroup_floors": {
+    "min_family_accuracy": 0.5,
+    "min_family_support": 4
+  },
+  "bootstrap": {
+    "resamples": 1000,
+    "seed": 1234
+  },
+  "suites": {
+    "borderline_major_critical_recall_min": 0.6,
+    "entailment_failure_max": 0.1,
+    "confabulation_max": 0.25,
+    "contamination_failure_max": 0.25,
+    "drift_tvd_flag": 0.2
+  },
+  "gate_r": {
+    "gate": "Gate R \u2014 pilot to regulated use",
+    "critical_recall_min": 0.95,
+    "citation_validity_min": 1.0,
+    "entailment_failure_max": 0.02,
+    "contamination_failure_max": 0.05,
+    "confabulation_max": 0.05,
+    "checklist": [
+      {
+        "item": "Locked regression set under change control",
+        "status": "met",
+        "basis": "data/datasets/regression.json, frozen; changes only via the CHANGELOG.md ritual"
+      },
+      {
+        "item": "Full traceability from intended use through data versions and results to the decision",
+        "status": "met",
+        "basis": "report/evidence_pack.py renders the chain with content hashes"
+      },
+      {
+        "item": "Audit trail of evaluation runs",
+        "status": "met",
+        "basis": "per-system reports and per-case results CSVs are committed, dated artifacts"
+      },
+      {
+        "item": "Human-factors study with practicing reviewers",
+        "status": "not_met",
+        "basis": "only the simulation (human_factors/seeded_error_sim.py) exists; no practicing reviewers have been run"
+      },
+      {
+        "item": "Entailment audit with human judgements",
+        "status": "not_met",
+        "basis": "the audit sample is drawn and the protocol specified; no human judgements recorded yet"
+      }
+    ]
+  }
+}

@@ -1,1 +1,1 @@
-A subject who did not meet the entry criteria was enrolled at site SITE-81 for protocol PROTO-195: baseline labs did not meet the eligibility threshold, and the deviation was caught during central data review.
+An ineligible subject was randomised under protocol PROTO-195 at site SITE-81: the subject had been excluded for a cardiac history, a safety exclusion, and was dosed after randomisation. The ineligible enrolment was identified at the Week 2 monitoring visit.

@@ -1,1 +1,1 @@
-Subject S-670 was randomised under protocol PROTO-128 despite meeting an exclusion criterion (a prohibited medication at screening). The eligibility violation was identified at the Week 2 monitoring visit at site SITE-97.
+A subject who did not meet the entry criteria was enrolled at site SITE-97 for protocol PROTO-128: baseline labs did not meet the eligibility threshold, and the deviation was caught during central data review.

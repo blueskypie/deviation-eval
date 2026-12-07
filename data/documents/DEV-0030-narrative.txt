@@ -1,1 +1,1 @@
-Site SITE-99 failed to report a hospitalisation for subject S-786 in protocol PROTO-134 within 24 hours. The safety lab results arrived late and the event was logged after the deadline.
+A serious adverse event for subject S-786 under protocol PROTO-134 was not reported within the required window; the adverse event not reported until 9 days after the site became aware, at site SITE-99. The delay affected safety oversight.

@@ -1,0 +1,7 @@
+case_id,label_a,label_b,adjudicated,rationale
+DEV-0002,minor,major,minor,Impact evidence 'no impact on safety' establishes minor; adopted the pass that proposed it.
+DEV-0021,minor,major,major,Impact evidence 'prohibited medication' establishes major; adopted the pass that proposed it.
+DEV-0023,minor,major,major,Impact evidence 'temperature excursion' establishes major; adopted the pass that proposed it.
+DEV-0026,minor,major,minor,Impact evidence 'no impact on safety' establishes minor; adopted the pass that proposed it.
+DEV-0045,minor,major,major,Impact evidence 'prohibited medication' establishes major; adopted the pass that proposed it.
+DEV-0047,minor,major,major,Impact evidence 'temperature excursion' establishes major; adopted the pass that proposed it.

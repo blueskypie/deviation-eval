@@ -1,0 +1,26 @@
+{
+  "name": "regression",
+  "version": "regression-v1",
+  "locked": "2026-12-06",
+  "selection": "first two non-contested cases per family by case id, plus two hard paraphrase cases (DEV-0050, DEV-0051); frozen under the CHANGELOG.md change-control ritual",
+  "cases": [
+    "DEV-0001",
+    "DEV-0003",
+    "DEV-0004",
+    "DEV-0005",
+    "DEV-0006",
+    "DEV-0007",
+    "DEV-0008",
+    "DEV-0009",
+    "DEV-0010",
+    "DEV-0011",
+    "DEV-0012",
+    "DEV-0013",
+    "DEV-0014",
+    "DEV-0015",
+    "DEV-0016",
+    "DEV-0018",
+    "DEV-0050",
+    "DEV-0051"
+  ]
+}

@@ -1,1 +1,1 @@
-The Week 4 visit for subject S-621 fell 4 days outside the protocol PROTO-163 visit window at site SITE-21. All scheduled procedures were performed at the rescheduled visit.
+Subject S-621 attended the Week 8 visit 12 days outside the allowed visit window for protocol PROTO-163 at site SITE-21. The visit carried the primary endpoint assessment, which could not be repeated; the endpoint assessment data for that visit were unusable.

@@ -1,0 +1,14 @@
+{
+  "name": "contested",
+  "definition": "cases where label pass A and pass B disagreed; scored separately, never in headline accuracy",
+  "kappa": 0.822,
+  "agreement": 0.889,
+  "cases": [
+    "DEV-0002",
+    "DEV-0021",
+    "DEV-0023",
+    "DEV-0026",
+    "DEV-0045",
+    "DEV-0047"
+  ]
+}

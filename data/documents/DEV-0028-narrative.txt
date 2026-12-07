@@ -1,1 +1,1 @@
-A subject who did not meet the entry criteria was enrolled at site SITE-30 for protocol PROTO-146: baseline labs did not meet the eligibility threshold, and the deviation was caught during central data review.
+Subject S-750 was randomised under protocol PROTO-146 despite meeting an exclusion criterion (a prohibited medication at screening). The eligibility violation was identified at the Week 2 monitoring visit at site SITE-30.

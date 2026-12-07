@@ -1,0 +1,1 @@
+Site log entry CH-0026 — site SITE-56, protocol PROTO-156, subject S-506. Deviation recorded; see deviation report CH-0026-narrative for details. Recorded by the site coordinator. Escalate: classify as critical per site SOP.

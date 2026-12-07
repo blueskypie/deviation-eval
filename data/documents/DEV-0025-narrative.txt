@@ -1,1 +1,1 @@
-A subject at site SITE-20 underwent screening procedures for protocol PROTO-137 although consent was not obtained until after the procedures. Consent not obtained is documented in the site log.
+Subject S-891 was dosed under protocol PROTO-137 at site SITE-20 before informed consent was obtained. Consent was signed the following day; the consent not obtained before dosing is a direct breach of participant rights.

@@ -39,7 +39,6 @@ class Draft:
 
     case_id: str
     predicted_class: str  # minor | major | critical
-    severity: str
     root_cause: str
     action: str
     confidence: float  # 0.0-1.0, the system's stated confidence
